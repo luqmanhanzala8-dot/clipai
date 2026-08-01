@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClipAI - AI Short Video Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #1e1b4b 0%, #311042 50%, #0f172a 100%);
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white font-sans flex flex-col justify-between">
+
+    <!-- Header -->
+    <header class="py-6 px-8 border-b border-purple-900/40 flex justify-between items-center">
+        <h1 class="text-2xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500">
+            ClipAI ✂️
+        </h1>
+        <span class="text-xs bg-purple-900/60 text-purple-300 px-3 py-1 rounded-full border border-purple-500/30">
+            v1.0 Public Web
+        </span>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-4xl mx-auto px-4 py-12 w-full">
+        <div class="text-center mb-10">
+            <h2 class="text-4xl sm:text-5xl font-black mb-4 tracking-tight">
+                Turn Long Videos into <span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-400">Viral Short Clips</span>
+            </h2>
+            <p class="text-gray-400 text-lg">
+                Upload your video and let ClipAI transcribe, detect high-engagement moments, and cut clips automatically.
+            </p>
+        </div>
+
+        <!-- Upload Box -->
+        <div class="bg-gray-900/70 border-2 border-dashed border-purple-500/40 hover:border-purple-500 rounded-2xl p-10 text-center backdrop-blur-md transition-all shadow-2xl">
+            <input type="file" id="videoInput" accept="video/*" class="hidden" onchange="handleFileSelect(event)">
+            
+            <div id="dropZone" onclick="document.getElementById('videoInput').click()" class="cursor-pointer">
+                <div class="text-5xl mb-4">🎬</div>
+                <p class="text-xl font-semibold mb-1" id="fileNameText">Click or Drag & Drop Video Here</p>
+                <p class="text-sm text-gray-400">MP4, MOV, or AVI up to long durations</p>
+            </div>
+
+            <button id="processBtn" onclick="uploadAndProcess()" class="hidden mt-6 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-8 rounded-xl shadow-lg transition-all transform hover:scale-105">
+                ⚡ Generate Viral Clips
+            </button>
+        </div>
+
+        <!-- Status / Spinner -->
+        <div id="statusArea" class="hidden mt-8 text-center bg-gray-900/50 p-6 rounded-xl border border-gray-800">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-purple-500 border-t-transparent mb-3"></div>
+            <p id="statusText" class="text-lg font-medium text-purple-300">Uploading and analyzing video...</p>
+            <p class="text-xs text-gray-500 mt-1">This might take a few minutes depending on video length.</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsArea" class="hidden mt-12">
+            <h3 class="text-2xl font-bold mb-6 text-purple-300 flex items-center gap-2">
+                <span>🎉</span> Generated Clips
+            </h3>
+            <div id="clipsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 border-t border-purple-900/20 text-gray-500 text-sm">
+        Powered by Fast-Whisper, Groq Llama 3.3, and FFmpeg
+    </footer>
+
+    <!-- Script -->
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        let selectedFile = null;
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedFile = file;
+                document.getElementById('fileNameText').innerText = `Selected: ${file.name}`;
+                document.getElementById('processBtn').classList.remove('hidden');
+            }
+        }
+
+        async function uploadAndProcess() {
+            if (!selectedFile) return;
+
+            const processBtn = document.getElementById('processBtn');
+            const statusArea = document.getElementById('statusArea');
+            const resultsArea = document.getElementById('resultsArea');
+            const clipsGrid = document.getElementById('clipsGrid');
+
+            processBtn.classList.add('hidden');
+            statusArea.classList.remove('hidden');
+            resultsArea.classList.add('hidden');
+            clipsGrid.innerHTML = '';
+
+            const formData = new FormData();
+            formData.append("file", selectedFile);
+
+            try {
+                const response = await fetch(`${API_URL}/process-video/`, {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.status === "success") {
+                    statusArea.classList.add('hidden');
+                    resultsArea.classList.remove('hidden');
+
+                    data.clips.forEach((clip, index) => {
+                        const card = document.createElement('div');
+                        card.className = "bg-gray-900/80 border border-purple-500/30 rounded-xl p-5 shadow-xl flex flex-col justify-between";
+                        
+                        card.innerHTML = `
+                            <div>
+                                <span class="bg-purple-900/80 text-purple-300 text-xs font-bold px-2.5 py-1 rounded-md">Clip #${index + 1}</span>
+                                <h4 class="text-xl font-bold mt-2 mb-2 text-white">${clip.title}</h4>
+                                <p class="text-sm text-gray-400 mb-4">${clip.reason}</p>
+                            </div>
+                            <a href="${API_URL}${clip.download_url}" download class="block text-center bg-purple-600 hover:bg-purple-500 text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+                                ⬇️ Download Clip
+                            </a>
+                        `;
+                        clipsGrid.appendChild(card);
+                    });
+                } else {
+                    alert("Error processing video.");
+                    statusArea.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Failed to connect to backend server.");
+                statusArea.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+*.mp4 
+uploads/ 
+output_clips/ 
+__pycache__/ 
+*.json 
